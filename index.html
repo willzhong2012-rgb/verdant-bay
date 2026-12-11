@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VERDANT BAY · 翠湾自由城</title>
+  <meta name="description" content="高自由度现代3D开放世界都市沙盒游戏 — Three.js WebGL2 实时光影" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230d131c'/><path d='M8 22L16 8l8 14h-4l-4-7-4 7z' fill='%23f5a623'/></svg>" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="canvas-root"></div>
+
+  <!-- Minimalist Opening Overlay (Live 3D City Camera Behind) -->
+  <div id="title-overlay" class="overlay-visible">
+    <div class="title-content">
+      <p class="title-eyebrow">OPEN WORLD SANDBOX</p>
+      <h1 class="title-main">VERDANT BAY</h1>
+      <p class="title-sub">翠湾自由城 · 开放世界</p>
+      <button id="btn-play" class="btn-primary">进入城市</button>
+      <div class="title-hints">
+        <span>WASD 移动/驾驶</span>
+        <span>鼠标 视角</span>
+        <span>F 上下车</span>
+        <span>Space 跳跃/手刹</span>
+        <span>Shift 冲刺/氮气</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimalist In-Game HUD -->
+  <div id="hud" class="hud-hidden">
+    <!-- Top Left: District / Event Toast -->
+    <div id="toast-area">
+      <div id="district-banner" class="banner-hidden"></div>
+      <div id="event-toast" class="toast-hidden"></div>
+    </div>
+
+    <!-- Top Center: Active Race / Activity Bar (Only visible during race) -->
+    <div id="race-hud" class="race-hidden">
+      <span id="race-cp">0 / 10</span>
+      <span class="race-sep">·</span>
+      <span id="race-timer">00:00.0</span>
+      <button id="btn-cancel-race" title="退出竞速">✕</button>
+    </div>
+
+    <!-- Top Right: Wanted Stars, Cash, Time, FPS, Settings -->
+    <div id="top-right-hud">
+      <div id="wanted-stars" class="wanted-hidden" aria-label="通缉等级"></div>
+      <div class="status-pill">
+        <span id="hud-cash" class="cash-text">$2,500</span>
+        <span class="pill-sep"></span>
+        <span id="hud-clock" class="mono-dim">16:45</span>
+        <span class="pill-sep"></span>
+        <span id="hud-fps" class="mono-dim">60 FPS</span>
+        <button id="btn-menu" class="icon-btn" title="菜单与设置 (Esc / Tab)">⚙</button>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Live Radar Minimap -->
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="176" height="176"></canvas>
+      <div class="minimap-ring"></div>
+      <div id="minimap-north">N</div>
+    </div>
+
+    <!-- Bottom Center: Context Action Prompt -->
+    <div id="prompt-pill" class="prompt-hidden"></div>
+
+    <!-- Bottom Right: Vehicle Speedometer (Only visible when driving) -->
+    <div id="speedo-wrap" class="speedo-hidden">
+      <div class="speedo-row">
+        <span id="speed-val">0</span>
+        <span class="speed-unit">KM/H</span>
+      </div>
+      <div class="speedo-meta">
+        <span id="veh-name">Apex GT</span>
+        <span id="veh-gear">D</span>
+      </div>
+      <div class="nitro-track">
+        <div id="nitro-fill"></div>
+      </div>
+    </div>
+
+    <!-- Subtle Bottom-Right On-Foot Stamina / Mode Indicator -->
+    <div id="foot-wrap">
+      <div class="stamina-track">
+        <div id="stamina-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sleek Minimal Quick Menu Modal (Esc / Tab / Gear) -->
+  <div id="menu-drawer" class="menu-hidden">
+    <div class="menu-card">
+      <div class="menu-header">
+        <div>
+          <h2>翠湾控制台</h2>
+          <p class="menu-sub">自由调整光照、载具与画质</p>
+        </div>
+        <button id="btn-close-menu" class="icon-btn">✕</button>
+      </div>
+
+      <div class="menu-section">
+        <label class="menu-label">
+          <span>时间与光影</span>
+          <span id="time-readout" class="mono-dim">16:45 · 黄金时刻</span>
+        </label>
+        <input id="slider-time" type="range" min="0" max="24" step="0.05" value="16.75" />
+        <div class="preset-row">
+          <button class="chip" data-time="6.6">黎明</button>
+          <button class="chip" data-time="12.5">正午</button>
+          <button class="chip active" data-time="16.75">黄昏</button>
+          <button class="chip" data-time="21.5">霓虹夜</button>
+        </div>
+      </div>
+
+      <div class="menu-section">
+        <span class="menu-label">即时召唤载具</span>
+        <div class="preset-row">
+          <button class="chip" data-spawn="supercar">Apex 超跑</button>
+          <button class="chip" data-spawn="suv">Vanguard 越野</button>
+          <button class="chip" data-spawn="sedan">Solis 轿车</button>
+          <button class="chip" data-spawn="police">Interceptor 警车</button>
+          <button class="chip" data-spawn="taxi">Metro 出租车</button>
+        </div>
+      </div>
+
+      <div class="menu-section menu-toggles">
+        <button id="btn-quality" class="chip">画质: 高 (光影全开)</button>
+        <button id="btn-audio" class="chip">音效: 开启</button>
+        <button id="btn-clear-wanted" class="chip">消除通缉</button>
+        <button class="chip" data-tp="-190,-18">传送: 弧形高架桥</button>
+        <button class="chip" data-tp="48,-58">传送: 中央银行</button>
+        <button class="chip" data-tp="-45,74">传送: 珠宝行</button>
+        <button class="chip" data-tp="-82,22">传送: 椭圆停车楼</button>
+        <button class="chip" data-tp="0,54">传送: 环形广场</button>
+        <button class="chip" data-tp="-148,14">传送: 海景居民区</button>
+        <button class="chip" data-tp="14,-236">传送: 翠岭观景台</button>
+        <button class="chip" data-tp="0,192">传送: 棕榈海滩</button>
+      </div>
+
+      <div class="menu-controls">
+        <div><kbd>W A S D</kbd> 移动 / 驾驶</div>
+        <div><kbd>F</kbd> 进入 / 离开载具</div>
+        <div><kbd>Space</kbd> 跳跃 / 漂移手刹</div>
+        <div><kbd>Shift</kbd> 冲刺 / 氮气加速</div>
+        <div><kbd>H</kbd> 鸣笛 &nbsp; <kbd>L</kbd> 车灯 &nbsp; <kbd>Q</kbd> 警笛</div>
+        <div><kbd>C</kbd> 切换视角 &nbsp; <kbd>R</kbd> 扶正载具</div>
+        <div><kbd>M</kbd> 静音 &nbsp; <kbd>Tab</kbd> 菜单</div>
+      </div>
+
+      <button id="btn-resume" class="btn-primary btn-full">继续游玩</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
